@@ -1,0 +1,85 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+if [[ $# -ne 1 ]]; then
+  echo "Usage: ./rag-serve <bundle.tar.gz|bundle-directory>"
+  exit 1
+fi
+
+BUNDLE="$1"
+if [[ ! -e "$BUNDLE" ]]; then
+  echo "[ERROR] bundle not found: $BUNDLE"
+  exit 1
+fi
+
+if [[ ! -f ".env" ]]; then
+  cp .env.example .env
+  echo "[WARN] created .env from template; replace DIFY_API_KEY before non-local access"
+fi
+
+if [[ ! -x ".venv/bin/python" ]]; then
+  python3 -m venv .venv
+fi
+
+if ! .venv/bin/python -c "import fastapi, pymilvus, sentence_transformers, pandas, pyarrow" >/dev/null 2>&1; then
+  if [[ -n "${RAG_SERVE_REQUIREMENTS:-}" ]]; then
+    REQUIREMENTS="$RAG_SERVE_REQUIREMENTS"
+  elif [[ "$(uname -s)" == "Darwin" ]]; then
+    REQUIREMENTS="requirements-common.txt"
+  else
+    REQUIREMENTS="requirements-cpu.txt"
+  fi
+  echo "[INFO] installing serving dependencies from $REQUIREMENTS"
+  .venv/bin/pip install --upgrade pip
+  .venv/bin/pip install -r "$REQUIREMENTS"
+fi
+
+if command -v docker-compose >/dev/null 2>&1; then
+  COMPOSE=(docker-compose)
+elif docker compose version >/dev/null 2>&1; then
+  COMPOSE=(docker compose)
+else
+  echo "[ERROR] Docker Compose is required on the search server"
+  exit 1
+fi
+
+"${COMPOSE[@]}" up -d etcd minio milvus-standalone
+
+set -a
+source .env
+set +a
+export PYTHONPATH="${PYTHONPATH:-.}"
+MILVUS_HOST="${MILVUS_HOST:-localhost}"
+MILVUS_PORT="${MILVUS_PORT:-19530}"
+
+echo "[INFO] waiting for Milvus at ${MILVUS_HOST}:${MILVUS_PORT}"
+for attempt in $(seq 1 90); do
+  if .venv/bin/python -c \
+    "from pymilvus import connections, utility; connections.connect(alias='default', host='${MILVUS_HOST}', port='${MILVUS_PORT}'); utility.list_collections()" \
+    >/dev/null 2>&1; then
+    echo "[OK] Milvus is ready"
+    break
+  fi
+  if [[ "$attempt" -eq 90 ]]; then
+    echo "[ERROR] Milvus did not become ready"
+    exit 1
+  fi
+  sleep 3
+done
+
+./deploy-bundle "$BUNDLE"
+
+export HOST="${HOST:-127.0.0.1}"
+export PORT="${PORT:-8000}"
+API_KEY="${DIFY_API_KEY:-${DIFY_INGEST_API_KEY:-${DIFY_RESULT_API_KEY:-}}}"
+if [[ "$HOST" != "127.0.0.1" && "$HOST" != "localhost" && "$HOST" != "::1" ]]; then
+  if [[ -z "$API_KEY" || "$API_KEY" == change-me-* || "$API_KEY" == "local-dev-key" ]]; then
+    echo "[ERROR] refusing non-local bind with a missing or placeholder DIFY_API_KEY"
+    echo "[INFO] set a strong key in .env, then rerun with HOST=$HOST"
+    exit 1
+  fi
+fi
+echo "[INFO] API will listen on http://${HOST}:${PORT}"
+exec ./serve

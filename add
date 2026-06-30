@@ -1,0 +1,12 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+export PYTHONPATH="${PYTHONPATH:-.}"
+
+PYTHON="${PYTHON:-python3}"
+if [[ -x ".venv/bin/python" ]]; then
+  PYTHON=".venv/bin/python"
+fi
+
+exec "$PYTHON" scripts/14_add_documents.py "$@"

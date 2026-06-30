@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+if [[ -f ".env" ]]; then
+  set -a
+  source .env
+  set +a
+fi
+
+if [[ ! -x ".venv/bin/python" ]]; then
+  echo "[ERROR] .venv/bin/python not found"
+  echo "[INFO] start the project first with ./rag-local or ./rag-serve"
+  exit 1
+fi
+
+export PYTHONPATH="${PYTHONPATH:-.}"
+exec .venv/bin/python scripts/16_memory_add.py "$@"

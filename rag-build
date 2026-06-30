@@ -1,0 +1,53 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+DEVICE="${RAG_BUILD_DEVICE:-auto}"
+BATCH_SIZE="${RAG_BUILD_BATCH_SIZE:-64}"
+BUNDLE_ID="${BUNDLE_ID:-$(date -u +%Y%m%dT%H%M%SZ)-portable}"
+
+if [[ ! -f ".env" ]]; then
+  cp .env.example .env
+fi
+
+if [[ ! -x ".venv/bin/python" ]]; then
+  python3 -m venv .venv
+fi
+
+if ! .venv/bin/python -c "import pandas, sentence_transformers, pyarrow, pypdf, docx" >/dev/null 2>&1; then
+  if [[ -n "${RAG_BUILD_REQUIREMENTS:-}" ]]; then
+    REQUIREMENTS="$RAG_BUILD_REQUIREMENTS"
+  elif [[ "$(uname -s)" == "Darwin" ]]; then
+    REQUIREMENTS="requirements-common.txt"
+  else
+    REQUIREMENTS="requirements.txt"
+  fi
+  echo "[INFO] installing build dependencies from $REQUIREMENTS"
+  .venv/bin/pip install --upgrade pip
+  .venv/bin/pip install -r "$REQUIREMENTS"
+fi
+
+set -a
+source .env
+set +a
+export PYTHONPATH="${PYTHONPATH:-.}"
+
+.venv/bin/python scripts/00_download_frida_model.py
+
+if [[ $# -gt 0 ]]; then
+  .venv/bin/python scripts/14_add_documents.py "$@"
+fi
+
+.venv/bin/python scripts/12_build_artifacts.py \
+  --device "$DEVICE" \
+  --batch-size "$BATCH_SIZE" \
+  --bundle-id "$BUNDLE_ID" \
+  --include-model \
+  --archive
+
+ARCHIVE="$(pwd)/artifacts/bundles/${BUNDLE_ID}.tar.gz"
+echo
+echo "[OK] portable RAG bundle is ready:"
+echo "$ARCHIVE"
+echo "[INFO] copy this single file to the search server"

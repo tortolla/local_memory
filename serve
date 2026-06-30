@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+if [[ -f ".env" ]]; then
+  set -a
+  source ".env"
+  set +a
+fi
+
+CURRENT_BUNDLE="${CURRENT_BUNDLE:-artifacts/current}"
+if [[ ! -f "$CURRENT_BUNDLE/runtime.env" ]]; then
+  echo "[ERROR] active bundle not found: $CURRENT_BUNDLE/runtime.env"
+  echo "Deploy one first: ./deploy-bundle artifacts/bundles/<bundle-id>"
+  exit 1
+fi
+
+set -a
+source "$CURRENT_BUNDLE/runtime.env"
+set +a
+
+export PYTHONPATH="${PYTHONPATH:-.}"
+HOST="${HOST:-127.0.0.1}"
+PORT="${PORT:-8000}"
+
+if [[ ! -x ".venv/bin/python" ]]; then
+  echo "[ERROR] .venv/bin/python not found"
+  echo "Create the serving environment and install requirements-cpu.txt first."
+  exit 1
+fi
+
+.venv/bin/python scripts/10_validate_bundle.py "$CURRENT_BUNDLE"
+
+echo "[OK] serving bundle: ${BUNDLE_ID:-unknown}"
+echo "[OK] Milvus collection: $MILVUS_COLLECTION"
+exec .venv/bin/python -m uvicorn app.main:app --host "$HOST" --port "$PORT"

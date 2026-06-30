@@ -1,0 +1,60 @@
+# Python
+__pycache__/
+*.pyc
+*.bak
+.venv/
+venv/
+
+# Secrets / local config
+.env
+
+# Raw downloaded documents
+data_big/*
+!data_big/.gitkeep
+
+# Personal documents for automatic ingestion
+documents/*
+!documents/.gitkeep
+
+# Generated data, datasets and indexes
+data/*
+!data/.gitkeep
+!data/processed/
+data/processed/*
+!data/processed/.gitkeep
+!data/indexes/
+data/indexes/*
+!data/indexes/.gitkeep
+!data/indexes/bm25/
+data/indexes/bm25/*
+!data/indexes/bm25/.gitkeep
+!data/indexes/frida/
+data/indexes/frida/*
+!data/indexes/frida/.gitkeep
+
+# Local/evaluation corpora
+dataset*.json
+
+# Downloaded models
+models/*
+!models/.gitkeep
+
+# Generated reports/results/logs
+reports/*
+!reports/.gitkeep
+results/*
+!results/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# Versioned portable RAG releases
+artifacts/*
+!artifacts/.gitkeep
+
+# Milvus local volumes
+volumes/
+infra/milvus/volumes/
+
+# OS / notebooks
+.DS_Store
+.ipynb_checkpoints/

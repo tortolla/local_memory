@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+if [[ -f ".env" ]]; then
+  set -a
+  source ".env"
+  set +a
+fi
+
+export PYTHONPATH="${PYTHONPATH:-.}"
+
+if [[ ! -x ".venv/bin/python" ]]; then
+  echo "[ERROR] .venv/bin/python not found"
+  echo "Create the build environment and install requirements.txt first."
+  exit 1
+fi
+
+exec .venv/bin/python scripts/12_build_artifacts.py "$@"

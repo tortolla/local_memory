@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+
+cd "$(dirname "$0")"
+
+BUNDLE_ID="${BUNDLE_ID:-$(date -u +%Y%m%dT%H%M%SZ)-update-$$}"
+
+echo "[INFO] building bundle: $BUNDLE_ID"
+./build-artifacts --bundle-id "$BUNDLE_ID" "$@"
+
+echo "[INFO] loading bundle into Milvus"
+./deploy-bundle "artifacts/bundles/$BUNDLE_ID"
+
+echo "[OK] index updated"
+echo "[INFO] restart ./serve to activate bundle $BUNDLE_ID in the API process"
